@@ -1,0 +1,59 @@
+{
+  "repo": "NodoSapien/gapto10-cfpp",
+  "lang": "es",
+  "accent": "green",
+  "motif": "blueprint",
+  "title": "GapTo10",
+  "tagline": {
+    "text": "Calcula qué notas te faltan en tus evaluaciones pendientes para aprobar cada materia.",
+    "evidence": {
+      "file": "README.md",
+      "quote": "Ayuda a estudiantes a visualizar exactamente qué notas necesitan obtener en sus evaluaciones pendientes para aprobar sus materias."
+    }
+  },
+  "badge": {
+    "text": "Cuánto Falta Para Pasar",
+    "evidence": {
+      "file": "README.md",
+      "quote": "GapTo10 - Cuánto Falta Para Pasar"
+    }
+  },
+  "scenes": [
+    "hero",
+    "flow"
+  ],
+  "flow": [
+    {
+      "title": "Materia",
+      "detail": "Con teoría y práctica, si aplica",
+      "evidence": {
+        "file": "README.md",
+        "quote": "Crea, edita y elimina materias con opción de división teoría/práctica"
+      }
+    },
+    {
+      "title": "Evaluaciones",
+      "detail": "Con su peso en la nota",
+      "evidence": {
+        "file": "README.md",
+        "quote": "**Agrega evaluaciones** con sus respectivos pesos porcentuales"
+      }
+    },
+    {
+      "title": "Notas",
+      "detail": "Las que ya tienes",
+      "evidence": {
+        "file": "README.md",
+        "quote": "**Registra las notas** obtenidas en cada evaluación realizada"
+      }
+    },
+    {
+      "title": "Lo que falta",
+      "detail": "La nota necesaria en cada pendiente",
+      "evidence": {
+        "file": "README.md",
+        "quote": "**Visualiza automáticamente** las notas necesarias en las evaluaciones pendientes"
+      }
+    }
+  ]
+}

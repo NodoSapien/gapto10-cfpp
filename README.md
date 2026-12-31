@@ -1,5 +1,17 @@
 # 🎯 GapTo10 - Cuánto Falta Para Pasar
 
+<!-- animated-readme:start -->
+<picture>
+  <source media="(max-width: 600px)" srcset="./assets/readme/hero-mobile.svg" />
+  <img src="./assets/readme/hero.svg" width="100%" alt="GapTo10: Calcula qué notas te faltan en tus evaluaciones pendientes para aprobar cada materia." />
+</picture>
+
+<picture>
+  <source media="(max-width: 600px)" srcset="./assets/readme/flow-mobile.svg" />
+  <img src="./assets/readme/flow.svg" width="100%" alt="Materia → Evaluaciones → Notas → Lo que falta" />
+</picture>
+<!-- animated-readme:end -->
+
 Una aplicación web para gestionar y calcular las notas necesarias en evaluaciones académicas. Ayuda a estudiantes a visualizar exactamente qué notas necesitan obtener en sus evaluaciones pendientes para aprobar sus materias.
 
 ## ✨ Características
