@@ -22,6 +22,9 @@
     "hero",
     "flow"
   ],
+  "places": {
+    "flow": "📖 Uso"
+  },
   "flow": [
     {
       "title": "Materia",
