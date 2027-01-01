@@ -213,6 +213,10 @@ export function calculateRequiredNotes(
     
     const pendingTheory = pendingEvaluations.filter(e => e.section === 'theory')
     const pendingPractice = pendingEvaluations.filter(e => e.section === 'practice')
+    const minimumFractions = new Map([
+      ...calculateMinimumFractions(pendingTheory, theoryNeeded),
+      ...calculateMinimumFractions(pendingPractice, practiceNeeded)
+    ])
     
     // Para evaluaciones sumativas, necesitamos calcular notas para las sub-evaluaciones pendientes
     const requiredNotes: { evaluationId: string; pessimistic: number; normal: number; optimistic: number }[] = []
@@ -249,7 +253,7 @@ export function calculateRequiredNotes(
           
           requiredNotes.push({
             evaluationId: subEval.id,
-            pessimistic: calculatePessimisticNote(subEval, subNeeded, subPending, roundingType),
+            pessimistic: calculatePessimisticNote(subEval, minimumFractions, roundingType),
             normal: calculateNormalNote(subEval, subCompleted, subNeeded, subPending, roundingType),
             optimistic: calculateOptimisticNote(subEval, subNeeded, subPending, targetPercentage, roundingType)
           })
@@ -263,7 +267,7 @@ export function calculateRequiredNotes(
         
         requiredNotes.push({
           evaluationId: eval_.id,
-          pessimistic: calculatePessimisticNote(eval_, needed, pending, roundingType),
+          pessimistic: calculatePessimisticNote(eval_, minimumFractions, roundingType),
           normal: calculateNormalNote(eval_, completed, needed, pending, roundingType),
           optimistic: calculateOptimisticNote(eval_, needed, pending, targetPercentage, roundingType)
         })
@@ -284,6 +288,7 @@ export function calculateRequiredNotes(
     // calculateCurrentPercentage ya maneja correctamente las evaluaciones parcialmente completadas
     const currentPercentage = calculateCurrentPercentage(evaluations)
     const needed = Math.max(0, targetPercentage - currentPercentage)
+    const minimumFractions = calculateMinimumFractions(pendingEvaluations, needed)
     
     // Para evaluaciones sumativas, necesitamos calcular notas para las sub-evaluaciones pendientes
     const requiredNotes: { evaluationId: string; pessimistic: number; normal: number; optimistic: number }[] = []
@@ -314,7 +319,7 @@ export function calculateRequiredNotes(
           
           requiredNotes.push({
             evaluationId: subEval.id,
-            pessimistic: calculatePessimisticNote(subEval, subNeeded, pendingEvaluations, roundingType),
+            pessimistic: calculatePessimisticNote(subEval, minimumFractions, roundingType),
             normal: calculateNormalNote(subEval, completedEvaluations, subNeeded, pendingEvaluations, roundingType),
             optimistic: calculateOptimisticNote(subEval, subNeeded, pendingEvaluations, targetPercentage, roundingType)
           })
@@ -323,7 +328,7 @@ export function calculateRequiredNotes(
         // Para evaluaciones normales
         requiredNotes.push({
           evaluationId: eval_.id,
-          pessimistic: calculatePessimisticNote(eval_, needed, pendingEvaluations, roundingType),
+          pessimistic: calculatePessimisticNote(eval_, minimumFractions, roundingType),
           normal: calculateNormalNote(eval_, completedEvaluations, needed, pendingEvaluations, roundingType),
           optimistic: calculateOptimisticNote(eval_, needed, pendingEvaluations, targetPercentage, roundingType)
         })
@@ -338,31 +343,39 @@ export function calculateRequiredNotes(
   }
 }
 
+/**
+ * Reparte el porcentaje que falta para aprobar entre lo que aún no tiene nota (evaluaciones
+ * y sub-evaluaciones). Cada una aporta los mismos puntos porcentuales; si su peso no alcanza,
+ * el resto pasa a las de mayor peso. Así la suma es exactamente el mínimo para aprobar
+ * y las de mayor peso nunca exigen más nota que las de menor peso.
+ * @returns Fracción de la nota máxima (0 a 1) que necesita cada una, por id
+ */
+function calculateMinimumFractions(
+  pendingEvaluations: Evaluation[],
+  neededPercentage: number
+): Map<string, number> {
+  const pendingItems = pendingEvaluations
+    .flatMap(e => (e.isSummative && e.subEvaluations?.length ? e.subEvaluations : [e]))
+    .filter(e => e.obtainedPoints === undefined)
+    .sort((a, b) => a.weight - b.weight)
+
+  let remaining = neededPercentage
+  return new Map(pendingItems.map((item, index) => {
+    const contribution = Math.min(item.weight, remaining / (pendingItems.length - index))
+    remaining -= contribution
+    return [item.id, item.weight > 0 ? contribution / item.weight : 0]
+  }))
+}
+
 function calculatePessimisticNote(
   evaluation: Evaluation,
-  neededPercentage: number,
-  pendingEvaluations: Evaluation[],
+  minimumFractions: Map<string, number>,
   roundingType: RoundingType = 'standard'
 ): number {
-  if (pendingEvaluations.length === 0) return 0
-  
-  const totalPendingWeight = pendingEvaluations.reduce((sum, e) => sum + e.weight, 0)
-  
-  const sortedByWeight = [...pendingEvaluations].sort((a, b) => b.weight - a.weight)
-  const evalIndex = sortedByWeight.findIndex(e => e.id === evaluation.id)
-  
-  const inverseWeightFactor = 1 - (evalIndex / pendingEvaluations.length) * 0.4
-  
-  const adjustedNeeded = neededPercentage * inverseWeightFactor
-  const baseShare = adjustedNeeded / pendingEvaluations.length
-  
-  const percentageContribution = baseShare + (baseShare * (evaluation.weight / totalPendingWeight) * 0.5)
-  
-  const requiredPointsPercentage = percentageContribution / evaluation.weight
-  
-  const calculatedPoints = Math.min(evaluation.maxPoints, Math.max(0, requiredPointsPercentage * evaluation.maxPoints))
-  
-  return applyRounding(calculatedPoints, roundingType)
+  const points = (minimumFractions.get(evaluation.id) ?? 0) * evaluation.maxPoints
+
+  // Sin esto, un residuo decimal como 13.000000000000002 subiría a 14 con redondeo hacia arriba
+  return applyRounding(Number(points.toFixed(6)), roundingType)
 }
 
 function calculateNormalNote(

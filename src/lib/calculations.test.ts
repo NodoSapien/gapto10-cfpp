@@ -354,6 +354,81 @@ describe('calculateRequiredNotes', () => {
     })
   })
 
+  describe('pessimistic mode asks for exactly the minimum', () => {
+    const exact = (r: ReturnType<typeof calculateRequiredNotes>) =>
+      new Map(r.requiredNotes.map(n => [n.evaluationId, n.pessimistic]))
+
+    it('asks 13/20 when the last evaluation needs 13/20', () => {
+      // 27.5% earned; missing 32.5% from a 50% evaluation → 13/20
+      const evals = [
+        makeEval({ id: 'e1', weight: 50, maxPoints: 20, obtainedPoints: 11 }), // 27.5%
+        makeEval({ id: 'e2', weight: 50, maxPoints: 20 }),
+      ]
+      const notes = exact(calculateRequiredNotes(makeSubject(evals), defaultConfig))
+      expect(notes.get('e2')).toBe(13)
+    })
+
+    it('asks the same from evaluations with the same weight', () => {
+      const evals = [makeEval({ id: 'e1', weight: 50 }), makeEval({ id: 'e2', weight: 50 })]
+      const notes = exact(calculateRequiredNotes(makeSubject(evals), defaultConfig))
+      expect([notes.get('e1'), notes.get('e2')]).toEqual([12, 12])
+    })
+
+    // maxPoints altos para que el redondeo no oculte la suma
+    it.each([
+      [[40, 5, 55], 55],
+      [[10, 20, 30, 40], undefined],
+      [[95, 5], undefined],
+      [[33, 33, 34], 34],
+    ])('adds up to the passing percentage with weights %j', (weights, doneWeight) => {
+      const evals = weights.map((weight, i) =>
+        makeEval({ id: `e${i}`, weight, maxPoints: 100000, ...(weight === doneWeight ? { obtainedPoints: 55000 } : {}) })
+      )
+      const result = calculateRequiredNotes(makeSubject(evals), defaultConfig)
+      const notes = exact(result)
+      const total = evals.reduce((sum, e) => sum + ((e.obtainedPoints ?? notes.get(e.id)!) / e.maxPoints) * e.weight, 0)
+      expect(total).toBeCloseTo(60, 1)
+      const pending = evals.filter(e => e.obtainedPoints === undefined).sort((a, b) => a.weight - b.weight)
+      for (let i = 1; i < pending.length; i++) {
+        expect(notes.get(pending[i].id)!).toBeLessThanOrEqual(notes.get(pending[i - 1].id)!)
+      }
+    })
+
+    it('counts partially graded summatives next to other pending evaluations', () => {
+      const big = 100000
+      const evals = [
+        makeEval({
+          id: 'sum', weight: 60, maxPoints: big, isSummative: true,
+          subEvaluations: [
+            makeEval({ id: 's1', weight: 30, maxPoints: big, obtainedPoints: big / 2 }), // 15%
+            makeEval({ id: 's2', weight: 30, maxPoints: big }),
+          ],
+        }),
+        makeEval({ id: 'e2', weight: 40, maxPoints: big }),
+      ]
+      const notes = exact(calculateRequiredNotes(makeSubject(evals), defaultConfig))
+      expect(15 + (notes.get('s2')! / big) * 30 + (notes.get('e2')! / big) * 40).toBeCloseTo(60, 1)
+    })
+
+    it('keeps theory and practice independent', () => {
+      const evals = [
+        makeEval({ id: 't1', weight: 30, obtainedPoints: 10, section: 'theory' }), // 15 of 36
+        makeEval({ id: 't2', weight: 30, section: 'theory' }), // 21/30 → 14
+        makeEval({ id: 'p1', weight: 40, section: 'practice' }), // 24/40 → 12
+      ]
+      const subject = makeSubject(evals, { hasSplit: true, theoryWeight: 60, practiceWeight: 40 })
+      const notes = exact(calculateRequiredNotes(subject, defaultConfig))
+      expect([notes.get('t2'), notes.get('p1')]).toEqual([14, 12])
+    })
+
+    it('asks for the maximum when passing is impossible and 0 when it is already secured', () => {
+      const low = [makeEval({ id: 'e1', weight: 80, obtainedPoints: 2 }), makeEval({ id: 'e2', weight: 20 })]
+      const high = [makeEval({ id: 'e1', weight: 80, obtainedPoints: 20 }), makeEval({ id: 'e2', weight: 20 })]
+      expect(exact(calculateRequiredNotes(makeSubject(low), defaultConfig)).get('e2')).toBe(20)
+      expect(exact(calculateRequiredNotes(makeSubject(high), defaultConfig)).get('e2')).toBe(0)
+    })
+  })
+
   describe('with theory/practice split', () => {
     it('tracks theory and practice percentages separately', () => {
       const evals = [
